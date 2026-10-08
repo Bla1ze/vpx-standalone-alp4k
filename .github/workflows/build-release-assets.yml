@@ -4,16 +4,16 @@ permissions:
   contents: write
   pull-requests: write
 
-# Prerelease-first: assets are built onto a PRERELEASE so the team can vet a
-# candidate while stable users keep being served the published release.
-# GitHub excludes prereleases from /releases/latest, so stable clients never
-# see one — no gating of our own required. Promotion to stable is a separate,
-# deliberate step (promote-release.yml).
+# Builds a full release's assets: every changed table's zip, the manifest,
+# table-history and release notes. Used by Create Fork Release, which publishes
+# a fork's releases in one step.
 #
-# Not triggered by release events. "Create Testing Release" owns the flow: it
-# creates a draft, calls this workflow to fill it, mirrors the catalog, and only
-# then publishes. Reacting to `prereleased` here would fire a second, duplicate
-# build the moment that workflow published its own draft.
+# Upstream does not use it: there, Sync Pre-release keeps the rolling
+# pre-release in step with main and Promote Release assembles stable releases
+# out of it (see scripts/release-pipeline.md).
+#
+# Not triggered by release events. The caller creates a draft, calls this
+# workflow to fill it, and only then publishes.
 on:
   workflow_call:
     inputs:
@@ -23,6 +23,10 @@ on:
         type: string
       ref:
         description: 'Commit to build from. Defaults to the calling ref.'
+        required: false
+        type: string
+      release_id:
+        description: 'ID returned when the caller created the draft release'
         required: false
         type: string
   # Manual re-run against an existing release.
@@ -128,14 +132,22 @@ jobs:
           fi
 
       - name: Table Manager Achievements Config
+        env:
+          RELEASE_ID: ${{ inputs.release_id }}
         run: |
           # Uploaded through the API rather than `gh release upload <tag>`:
           # that resolves the tag endpoint, which cannot see a draft, and the
           # release is still a draft at this point in the pipeline.
           repo="${{ github.repository }}"
-          id=$(TAG="$RELEASE_TAG" gh api "repos/$repo/releases" --paginate \
-                 --jq '[.[] | select(.tag_name==env.TAG)] | sort_by(.draft) | reverse | .[0].id')
+          # Creation workflows already have the draft ID. Reuse it to avoid
+          # listing every release again, which can time out on large forks.
+          id="$RELEASE_ID"
           if [ -z "$id" ]; then
+            # Manual builds supply only a tag; retain draft lookup support.
+            id=$(TAG="$RELEASE_TAG" gh api "repos/$repo/releases" --paginate --slurp \
+                   --jq '[.[][] | select(.tag_name==env.TAG)] | sort_by(.draft) | reverse | .[0].id')
+          fi
+          if ! [[ "$id" =~ ^[0-9]+$ ]]; then
             echo "::error::No release found for tag '$RELEASE_TAG'."
             exit 1
           fi
