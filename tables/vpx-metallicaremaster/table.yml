@@ -6,10 +6,11 @@ coloredROMBundled: true
 coloredROMChecksum: "692ACC93D3B4AB7112171CB1E6AA4333"
 coloredROMNotes: "Included in 'Metallica Remastered pack.zip'"
 fps: 60
+romBundled: true
 romChecksum: "C20F0700C5F72982BCAAF190BB13EF4D"
-romNotes: "Download version mtl_180"
-romVPSId: "Eq5Gmh_YgU"
-tableNotes: "Download version 1.3b - 'Metallica Remastered pack.zip'"
+romNotes: "Included in 'Metallica Remastered pack.zip'"
+romVersionOverride: "mtl_180"
+tableNotes: "Download version 1.3c - 'Metallica Remastered pack.zip'"
 tableVPSId: "AclWEth8Q3"
 tagline: "Ride the lightning!"
 testers:
